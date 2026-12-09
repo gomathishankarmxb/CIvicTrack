@@ -1,0 +1,37 @@
+server:
+  port: ${PORT:8080}
+  error:
+    include-message: never
+
+spring:
+  application:
+    name: civictrack
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/civictrack?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+    username: ${DB_USERNAME:civictrack}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: true
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          time_zone: UTC
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  thymeleaf:
+    cache: false
+
+civictrack:
+  upload-dir: ${UPLOAD_DIR:./uploads}
+  demo-data:
+    enabled: ${DEMO_DATA_ENABLED:true}
+  demo-password: ${DEMO_PASSWORD:CivicTrackDemo!2026}
+
+logging:
+  level:
+    org.springframework.security: INFO

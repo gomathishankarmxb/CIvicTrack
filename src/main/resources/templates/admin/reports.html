@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page('Analytics and reports','reports',~{::pageContent})}">
+<section th:fragment="pageContent">
+    <div class="page-heading">
+        <div>
+            <div class="eyebrow eyebrow-dark"><span class="eyebrow-dot"></span> DATA & INSIGHTS</div>
+            <h1>Analytics & reports</h1>
+            <p>Explore complaint trends, asset condition, and the fictional annual expense plan.</p>
+        </div>
+        <div class="heading-actions">
+            <span class="permission-chip"><i class="bi bi-database-check"></i> Database insights + fictional plan</span>
+        </div>
+    </div>
+    <div class="dashboard-banner">
+        <div class="banner-icon"><i class="bi bi-info-circle-fill"></i></div>
+        <div>
+            <strong>Expense figures are fictional demonstration data</strong>
+            <p>The annual corporate expense plan is not audited company data. Maintenance repair costs remain in their separate work records.</p>
+        </div>
+    </div>
+
+    <div class="report-chart-grid">
+        <article class="panel-card">
+            <div class="panel-heading"><div><h2>Complaints by category</h2><p>Distribution across infrastructure types</p></div></div>
+            <div class="chart-wrap"><canvas id="reportCategory"></canvas></div>
+        </article>
+        <article class="panel-card">
+            <div class="panel-heading"><div><h2>Complaint statuses</h2><p>Current status across all reports</p></div></div>
+            <div class="chart-wrap"><canvas id="reportStatus"></canvas></div>
+        </article>
+        <article class="panel-card">
+            <div class="panel-heading"><div><h2>Monthly complaints</h2><p>Report volume over the last year</p></div></div>
+            <div class="chart-wrap"><canvas id="reportMonthly"></canvas></div>
+        </article>
+        <article class="panel-card">
+            <div class="panel-heading"><div><h2>Annual expense mix</h2><p>Category shares from the annual plan</p></div></div>
+            <div class="chart-wrap"><canvas id="reportExpensePie" aria-label="Fictional annual expenses by category"></canvas></div>
+        </article>
+        <article class="panel-card">
+            <div class="panel-heading"><div><h2>Expense categories</h2><p>Annual allocations compared in ₹ Crores</p></div></div>
+            <div class="chart-wrap"><canvas id="reportExpenseCategories" aria-label="Annual fictional expense comparison by category"></canvas></div>
+        </article>
+        <article class="panel-card">
+            <div class="panel-heading">
+                <div><h2>Monthly expense plan</h2><p>Monthly allocations total the annual expenses</p></div>
+                <span class="chart-caption" th:text="${'₹' + #numbers.formatDecimal(expenseSummary.annualExpensesCr,1,'COMMA',2,'POINT') + ' Cr annual'}">Annual total</span>
+            </div>
+            <div class="chart-wrap"><canvas id="reportMonthlyExpenses" aria-label="Fictional monthly expense plan"></canvas></div>
+        </article>
+        <article class="panel-card report-condition-card">
+            <div class="panel-heading"><div><h2>Asset condition</h2><p>Active inventory by current service state</p></div></div>
+            <div class="chart-wrap"><canvas id="reportConditions"></canvas></div>
+        </article>
+    </div>
+
+    <div class="section-heading-row"><div><h2>Annual expense breakdown</h2><p>All category shares are calculated from the central annual allocation values.</p></div></div>
+    <article class="panel-card table-panel">
+        <div class="panel-heading">
+            <div><h2>Fictional corporate expense plan</h2><p>Amounts below are examples for demonstration, not audited financial results.</p></div>
+            <span class="permission-chip"><i class="bi bi-calculator"></i>
+                <span th:text="${#numbers.formatDecimal(expenseSummary.budgetUtilisationPercent,1,'COMMA',0,'POINT')} + '% budget used'">90% budget used</span>
+            </span>
+        </div>
+        <div class="table-responsive">
+            <table class="table data-table">
+                <thead><tr><th>EXPENSE CATEGORY</th><th>ANNUAL AMOUNT</th><th>SHARE OF EXPENSES</th></tr></thead>
+                <tbody>
+                    <tr th:each="category : ${expenseSummary.categories}">
+                        <td class="table-primary" th:text="${category.name}">Category</td>
+                        <td class="table-primary" th:text="${category.formattedAmount}">Amount</td>
+                        <td class="table-secondary" th:text="${#numbers.formatDecimal(category.percentage,1,'COMMA',2,'POINT')} + '%'">Share</td>
+                    </tr>
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th>Total annual expenses</th>
+                        <th th:text="${'₹' + #numbers.formatDecimal(expenseSummary.annualExpensesCr,1,'COMMA',2,'POINT') + ' Cr'}">Total</th>
+                        <th></th>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </article>
+
+    <div class="section-heading-row"><div><h2>Download reports</h2><p>CSV exports open in common spreadsheet applications.</p></div></div>
+    <div class="export-grid">
+        <a class="export-card" th:href="@{/admin/reports/assets.csv}"><span class="export-icon blue"><i class="bi bi-houses"></i></span><div><strong>Asset inventory</strong><small>Active assets, location, condition, and service dates.</small></div><span class="export-action"><i class="bi bi-download"></i></span></a>
+        <a class="export-card" th:href="@{/admin/reports/complaints.csv}"><span class="export-icon teal"><i class="bi bi-chat-square-text"></i></span><div><strong>Complaint report</strong><small>Reference, severity, status, location, and category.</small></div><span class="export-action"><i class="bi bi-download"></i></span></a>
+        <a class="export-card" th:href="@{/admin/reports/maintenance.csv}"><span class="export-icon violet"><i class="bi bi-wrench-adjustable"></i></span><div><strong>Maintenance history</strong><small>Repair details, worker, completion date, and cost.</small></div><span class="export-action"><i class="bi bi-download"></i></span></a>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script th:inline="javascript">
+        const chartData = /*[[${charts}]]*/ {};
+        const colors = ['#168b83','#4778d0','#e7a633','#8b73c9','#df705f','#48a7b0','#68839d','#b08a5b','#96a64d'];
+        const axes = {responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:'#102b46',padding:11,cornerRadius:9}},scales:{x:{grid:{display:false},ticks:{color:'#8190a1'}},y:{beginAtZero:true,grid:{color:'#edf1f5'},ticks:{precision:0,color:'#8190a1'}}}};
+        const dataFor = key => chartData[key] || {labels:[],values:[]};
+        const categoryData = dataFor('complaintsByCategory');
+        new Chart(document.getElementById('reportCategory'),{type:'bar',data:{labels:categoryData.labels,datasets:[{data:categoryData.values,backgroundColor:'#188a83',borderRadius:7,maxBarThickness:36}]},options:axes});
+        const statusData = dataFor('complaintsByStatus');
+        new Chart(document.getElementById('reportStatus'),{type:'doughnut',data:{labels:statusData.labels,datasets:[{data:statusData.values,backgroundColor:colors,borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,cutout:'70%',plugins:{legend:{position:'bottom',labels:{usePointStyle:true,boxWidth:7,padding:14}},tooltip:{backgroundColor:'#102b46',padding:11}}}});
+        const monthlyComplaints = dataFor('monthlyComplaints');
+        new Chart(document.getElementById('reportMonthly'),{type:'line',data:{labels:monthlyComplaints.labels,datasets:[{data:monthlyComplaints.values,borderColor:'#188a83',backgroundColor:'rgba(24,138,131,.1)',fill:true,tension:.35,pointRadius:3}]},options:axes});
+
+        function expenseLabel(value) {
+            const amount = Number(value);
+            return amount < 1 ? `₹${(amount * 100).toFixed(2)} L` : `₹${amount.toFixed(2)} Cr`;
+        }
+        function expenseTooltip(context) {
+            const values = context.dataset.data.map(Number);
+            const total = values.reduce((sum, value) => sum + value, 0);
+            const share = total === 0 ? 0 : Number(context.raw) / total * 100;
+            return `${context.label}: ${expenseLabel(context.raw)} · ${share.toFixed(2)}%`;
+        }
+        const expenses = dataFor('expenseCategories');
+        const categoryOptions = {responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:'#102b46',padding:11,callbacks:{label:expenseTooltip}}},scales:{x:{grid:{display:false},ticks:{color:'#8190a1'}},y:{beginAtZero:true,grid:{color:'#edf1f5'},ticks:{color:'#8190a1',callback:value=>`₹${Number(value).toFixed(1)} Cr`}}}};
+        new Chart(document.getElementById('reportExpensePie'),{type:'pie',data:{labels:expenses.labels,datasets:[{data:expenses.values,backgroundColor:colors,borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{usePointStyle:true,boxWidth:7,padding:12}},tooltip:{backgroundColor:'#102b46',padding:11,callbacks:{label:expenseTooltip}}}}});
+        new Chart(document.getElementById('reportExpenseCategories'),{type:'bar',data:{labels:expenses.labels,datasets:[{data:expenses.values,backgroundColor:colors,borderRadius:6,maxBarThickness:30}]},options:categoryOptions});
+        const monthlyExpenses = dataFor('monthlyExpenses');
+        new Chart(document.getElementById('reportMonthlyExpenses'),{type:'bar',data:{labels:monthlyExpenses.labels,datasets:[{data:monthlyExpenses.values,backgroundColor:'#4778d0',borderRadius:6,maxBarThickness:32}]},options:{...axes,plugins:{...axes.plugins,tooltip:{...axes.plugins.tooltip,callbacks:{label:context=>expenseLabel(context.raw)}}},scales:{...axes.scales,y:{...axes.scales.y,ticks:{...axes.scales.y.ticks,callback:value=>`₹${Number(value).toFixed(1)} Cr`}}}}});
+
+        const conditions = dataFor('assetConditions');
+        new Chart(document.getElementById('reportConditions'),{type:'doughnut',data:{labels:conditions.labels,datasets:[{data:conditions.values,backgroundColor:colors,borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,cutout:'68%',plugins:{legend:{position:'bottom',labels:{usePointStyle:true,boxWidth:7,padding:13}}}}});
+    </script>
+</section>
+</html>
