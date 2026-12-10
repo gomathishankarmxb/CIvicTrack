@@ -107,6 +107,21 @@ public class WorkOrderService {
     @Transactional(readOnly = true)
     public List<WorkOrder> all() { return orders.findAllByOrderByCreatedAtDesc(); }
 
+    @Transactional(readOnly = true)
+    public List<WorkOrder> awaitingVerification() {
+        return orders.findByStatusAndMaintenanceRecord_VerifiedFalseOrderByCompletedAtDesc(WorkOrderStatus.COMPLETED);
+    }
+
+    @Transactional(readOnly = true)
+    public List<WorkOrder> recentAwaitingVerification() {
+        return orders.findTop5ByStatusAndMaintenanceRecord_VerifiedFalseOrderByCompletedAtDesc(WorkOrderStatus.COMPLETED);
+    }
+
+    @Transactional(readOnly = true)
+    public long awaitingVerificationCount() {
+        return orders.countByStatusAndMaintenanceRecord_VerifiedFalse(WorkOrderStatus.COMPLETED);
+    }
+
     @Transactional
     public void accept(long id, AppUser worker) {
         WorkOrder order = requireForWorker(id, worker);
@@ -166,7 +181,10 @@ public class WorkOrderService {
         if (order.getComplaint().getStatus() != ComplaintStatus.RESOLVED)
             throw new InvalidWorkflowException("Only resolved complaints can be closed.");
         MaintenanceRecord record = order.getMaintenanceRecord();
+        if (record.isVerified()) throw new InvalidWorkflowException("This repair has already been verified.");
         record.setVerified(true);
+        order.addUpdate(new WorkOrderUpdate(WorkOrderStatus.COMPLETED, WorkOrderStatus.COMPLETED, admin,
+                "Administrator verified the repair and closed the complaint."));
         long otherActiveOrders = orders.countByAssetAndStatusIn(order.getAsset(), List.of(
                 WorkOrderStatus.ASSIGNED, WorkOrderStatus.ACCEPTED, WorkOrderStatus.IN_PROGRESS));
         boolean otherPendingVerification = records.findByAssetOrderByMaintenanceDateDesc(order.getAsset()).stream()

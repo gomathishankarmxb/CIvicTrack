@@ -75,6 +75,12 @@ public class WorkOrder {
     public void setDueDate(LocalDate dueDate) { this.dueDate = dueDate; }
     public WorkOrderStatus getStatus() { return status; }
     public void setStatus(WorkOrderStatus status) { this.status = status; }
+    public boolean isAwaitingVerification() {
+        return status == WorkOrderStatus.COMPLETED && maintenanceRecord != null && !maintenanceRecord.isVerified();
+    }
+    public String getDisplayStatus() {
+        return isAwaitingVerification() ? "Awaiting verification" : status.name().replace('_', ' ');
+    }
     public LocalDateTime getAcceptedAt() { return acceptedAt; }
     public void setAcceptedAt(LocalDateTime acceptedAt) { this.acceptedAt = acceptedAt; }
     public LocalDateTime getStartedAt() { return startedAt; }

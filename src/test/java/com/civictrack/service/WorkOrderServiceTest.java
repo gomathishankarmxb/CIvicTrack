@@ -92,6 +92,24 @@ class WorkOrderServiceTest {
     }
 
     @Test
+    void workerCannotCompleteSomeoneElsesOrder() {
+        AppUser owner = mock(AppUser.class);
+        AppUser other = mock(AppUser.class);
+        when(owner.getId()).thenReturn(1L);
+        when(other.getId()).thenReturn(2L);
+        WorkOrder order = new WorkOrder();
+        order.setWorker(owner);
+        order.setStatus(WorkOrderStatus.IN_PROGRESS);
+        when(orders.findById(4L)).thenReturn(Optional.of(order));
+
+        assertThrows(NotFoundException.class, () -> service().complete(4L,
+                new CompletionForm("Repair description for this sample work order.", new BigDecimal("20.00"), LocalDate.now()), other));
+
+        verify(records, never()).save(any(MaintenanceRecord.class));
+        verifyNoInteractions(complaints);
+    }
+
+    @Test
     void cannotStartWorkBeforeAcceptingIt() {
         AppUser worker = mock(AppUser.class);
         when(worker.getId()).thenReturn(3L);
@@ -118,16 +136,51 @@ class WorkOrderServiceTest {
         order.setAsset(asset);
         order.setStatus(WorkOrderStatus.IN_PROGRESS);
         when(orders.findById(9L)).thenReturn(Optional.of(order));
+        LocalDate maintenanceDate = LocalDate.now();
+        CompletionForm form = new CompletionForm("Repaired and checked the sample asset.", new BigDecimal("120.50"), maintenanceDate);
 
-        service().complete(9L, new CompletionForm("Repaired and checked the sample asset.", new BigDecimal("120.50"), LocalDate.now()), worker);
+        service().complete(9L, form, worker);
 
         assertEquals(WorkOrderStatus.COMPLETED, order.getStatus());
         assertNotNull(order.getMaintenanceRecord());
+        assertEquals(form.repairPerformed(), order.getMaintenanceRecord().getRepairPerformed());
+        assertEquals(maintenanceDate, order.getMaintenanceRecord().getMaintenanceDate());
         assertEquals(new BigDecimal("120.50"), order.getMaintenanceRecord().getCost());
         assertFalse(order.getMaintenanceRecord().isVerified());
         assertEquals(AssetCondition.NEEDS_INSPECTION, asset.getCondition());
+        assertEquals(WorkOrderStatus.COMPLETED, order.getUpdates().getLast().getNewStatus());
+        assertEquals("Repair submitted for administrator verification.", order.getUpdates().getLast().getNote());
+        verify(records).save(order.getMaintenanceRecord());
         verify(complaints).transition(complaint, ComplaintStatus.IN_PROGRESS, ComplaintStatus.RESOLVED, worker,
                 "Worker marked the repair complete; administrator verification is pending.");
+    }
+
+    @Test
+    void cannotSubmitCompletedWorkTwice() {
+        AppUser worker = mock(AppUser.class);
+        when(worker.getId()).thenReturn(3L);
+        WorkOrder order = new WorkOrder();
+        order.setWorker(worker);
+        order.setStatus(WorkOrderStatus.COMPLETED);
+        when(orders.findById(9L)).thenReturn(Optional.of(order));
+
+        assertThrows(InvalidWorkflowException.class, () -> service().complete(9L,
+                new CompletionForm("Repair description for this sample work order.", new BigDecimal("120.50"), LocalDate.now()), worker));
+
+        verify(records, never()).save(any(MaintenanceRecord.class));
+        verifyNoInteractions(complaints);
+    }
+
+    @Test
+    void pendingVerificationQueriesOnlyCompletedOrdersWithUnverifiedRecords() {
+        when(orders.countByStatusAndMaintenanceRecord_VerifiedFalse(WorkOrderStatus.COMPLETED)).thenReturn(2L);
+
+        assertEquals(2L, service().awaitingVerificationCount());
+        service().awaitingVerification();
+        service().recentAwaitingVerification();
+
+        verify(orders).findByStatusAndMaintenanceRecord_VerifiedFalseOrderByCompletedAtDesc(WorkOrderStatus.COMPLETED);
+        verify(orders).findTop5ByStatusAndMaintenanceRecord_VerifiedFalseOrderByCompletedAtDesc(WorkOrderStatus.COMPLETED);
     }
 
     @Test
@@ -151,8 +204,32 @@ class WorkOrderServiceTest {
         service().closeComplaint(22L, admin);
 
         assertTrue(record.isVerified());
+        assertEquals(WorkOrderStatus.COMPLETED, order.getStatus());
+        assertEquals("Administrator verified the repair and closed the complaint.", order.getUpdates().getLast().getNote());
         assertEquals(AssetCondition.OPERATIONAL, asset.getCondition());
         assertEquals(maintenanceDate, asset.getLastMaintenanceDate());
         verify(complaints).closeResolved(complaint, admin);
+    }
+
+    @Test
+    void administratorCannotVerifyTheSameRepairTwice() {
+        AppUser admin = mock(AppUser.class);
+        Complaint complaint = new Complaint();
+        complaint.setStatus(ComplaintStatus.RESOLVED);
+        MaintenanceRecord record = new MaintenanceRecord();
+        record.setVerified(true);
+        WorkOrder order = new WorkOrder();
+        order.setComplaint(complaint);
+        order.setAsset(new Asset());
+        order.setStatus(WorkOrderStatus.COMPLETED);
+        order.setMaintenanceRecord(record);
+        when(orders.findByComplaintId(23L)).thenReturn(Optional.of(order));
+
+        assertThrows(InvalidWorkflowException.class, () -> service().closeComplaint(23L, admin));
+
+        assertEquals(ComplaintStatus.RESOLVED, complaint.getStatus());
+        assertTrue(record.isVerified());
+        assertTrue(order.getUpdates().isEmpty());
+        verify(complaints, never()).closeResolved(any(Complaint.class), any(AppUser.class));
     }
 }

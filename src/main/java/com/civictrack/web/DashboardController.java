@@ -43,7 +43,9 @@ public class DashboardController {
         model.addAttribute("totalComplaints", complaints.totalCount());
         model.addAttribute("pendingComplaints", complaints.count(ComplaintStatus.REPORTED) + complaints.count(ComplaintStatus.UNDER_VERIFICATION));
         model.addAttribute("inProgressOrders", orders.inProgressCount());
-        model.addAttribute("resolvedComplaints", complaints.count(ComplaintStatus.RESOLVED) + complaints.count(ComplaintStatus.CLOSED));
+        model.addAttribute("closedComplaints", complaints.count(ComplaintStatus.CLOSED));
+        model.addAttribute("pendingVerificationCount", orders.awaitingVerificationCount());
+        model.addAttribute("pendingVerificationOrders", orders.recentAwaitingVerification());
         model.addAttribute("workerCount", users.registeredWorkerCount());
         model.addAttribute("expenseSummary", expenses.summary());
         model.addAttribute("overdueOrders", orders.overdueCount());

@@ -68,6 +68,20 @@ class ComplaintServiceTest {
     }
 
     @Test
+    void administratorClosureMovesResolvedComplaintToClosedAndRecordsHistory() {
+        Complaint complaint = new Complaint();
+        complaint.setStatus(ComplaintStatus.RESOLVED);
+        AppUser admin = org.mockito.Mockito.mock(AppUser.class);
+        ComplaintService service = new ComplaintService(complaints, assets, storage);
+
+        service.closeResolved(complaint, admin);
+
+        assertEquals(ComplaintStatus.CLOSED, complaint.getStatus());
+        assertEquals(ComplaintStatus.RESOLVED, complaint.getHistory().getFirst().getPreviousStatus());
+        assertEquals(ComplaintStatus.CLOSED, complaint.getHistory().getFirst().getNewStatus());
+    }
+
+    @Test
     void citizenCannotReadAnotherAccountComplaint() {
         AppUser reporter = org.mockito.Mockito.mock(AppUser.class);
         AppUser otherCitizen = org.mockito.Mockito.mock(AppUser.class);
